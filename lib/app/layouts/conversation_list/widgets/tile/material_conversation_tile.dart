@@ -39,24 +39,18 @@ class _MaterialConversationTileState extends CustomState<MaterialConversationTil
     final leading = ChatLeading(controller: controller);
     final child = Material(
       color: Colors.transparent,
-      borderRadius: const BorderRadius.only(
-        topLeft: Radius.circular(25),
-        bottomLeft: Radius.circular(25),
-      ),
+      borderRadius: BorderRadius.circular(18),
       child: InkWell(
         mouseCursor: MouseCursor.defer,
         onTap: () => controller.onTap(context, widget.deletedMode),
         onSecondaryTapUp: widget.deletedMode ? null : (details) => controller.onSecondaryTap(Get.context!, details),
         onLongPress: widget.deletedMode ? null : controller.onLongPress,
-        borderRadius: const BorderRadius.only(
-          topLeft: Radius.circular(20),
-          bottomLeft: Radius.circular(20),
-        ),
+        borderRadius: BorderRadius.circular(18),
         child: ListTile(
           mouseCursor: MouseCursor.defer,
           dense: ss.settings.denseChatTiles.value,
           visualDensity: ss.settings.denseChatTiles.value ? VisualDensity.compact : null,
-          minVerticalPadding: ss.settings.denseChatTiles.value ? 7.5 : 10,
+          minVerticalPadding: ss.settings.denseChatTiles.value ? 8 : 13,
           title: Obx(() => ChatTitle(
                 parentController: controller,
                 style: context.theme.textTheme.bodyLarge!
@@ -64,10 +58,10 @@ class _MaterialConversationTileState extends CustomState<MaterialConversationTil
                       fontWeight: controller.shouldHighlight.value
                           ? FontWeight.w600
                           : GlobalChatService.unreadState(controller.chat.guid).value
-                              ? FontWeight.bold
-                              : null,
+                              ? FontWeight.w700
+                              : FontWeight.w600,
                     )
-                    .apply(fontSizeFactor: 1.1),
+                    .apply(fontSizeFactor: 1.02),
               )),
           subtitle: widget.deletedMode ? Builder(builder: (context) {
                 var count = controller.chat.messages.where((i) => i.dateDeleted != null).length;
@@ -80,13 +74,13 @@ class _MaterialConversationTileState extends CustomState<MaterialConversationTil
                     style: context.theme.textTheme.bodyMedium!
                         .copyWith(
                           fontWeight: unread ? FontWeight.bold : null,
-                          color: controller.shouldHighlight.value || unread ? context.textTheme.bodyMedium!.color : context.theme.colorScheme.outline,
+                          color: controller.shouldHighlight.value || unread ? context.textTheme.bodyMedium!.color : context.theme.colorScheme.onSurfaceVariant,
                           height: 1.5,
                         )
                         .apply(fontSizeFactor: 1.05),
                   );
       }),
-          contentPadding: const EdgeInsets.only(left: 6, right: 16),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 12),
           leading: leading,
           trailing: widget.deletedMode ? Builder(builder: (context) {
                   DateTime oldestDeletion = DateTime.now();
@@ -129,13 +123,10 @@ class _MaterialConversationTileState extends CustomState<MaterialConversationTil
     return Obx(() {
       ns.listener.value;
       return AnimatedContainer(
-        padding: const EdgeInsets.only(left: 10),
+        margin: const EdgeInsets.symmetric(vertical: 2),
         clipBehavior: Clip.antiAlias,
         decoration: BoxDecoration(
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(20),
-            bottomLeft: Radius.circular(20),
-          ),
+          borderRadius: BorderRadius.circular(18),
           color: controller.isSelected
               ? context.theme.colorScheme.primaryContainer.withOpacity(0.5)
               : shouldPartialHighlight
@@ -153,10 +144,7 @@ class _MaterialConversationTileState extends CustomState<MaterialConversationTil
                 onTap: () => controller.onTap(context, widget.deletedMode),
                 onSecondaryTapUp: (details) => controller.onSecondaryTap(Get.context!, details),
                 onLongPress: controller.onLongPress,
-                borderRadius: const BorderRadius.only(
-                  topLeft: Radius.circular(20),
-                  bottomLeft: Radius.circular(20),
-                ),
+                borderRadius: BorderRadius.circular(18),
                 child: Padding(
                   padding: const EdgeInsets.symmetric(vertical: 10.0, horizontal: 15.0),
                   child: Center(child: leading),
