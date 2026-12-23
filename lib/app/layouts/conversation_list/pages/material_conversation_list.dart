@@ -2,6 +2,7 @@ import 'package:bluebubbles/helpers/helpers.dart';
 import 'package:bluebubbles/app/layouts/conversation_list/pages/conversation_list.dart';
 import 'package:bluebubbles/app/layouts/conversation_list/widgets/conversation_list_fab.dart';
 import 'package:bluebubbles/app/layouts/conversation_list/widgets/header/material_header.dart';
+import 'package:bluebubbles/app/layouts/conversation_list/widgets/header/header_widgets.dart';
 import 'package:bluebubbles/app/layouts/conversation_list/widgets/tile/list_item.dart';
 import 'package:bluebubbles/app/wrappers/stateful_boilerplate.dart';
 import 'package:bluebubbles/app/wrappers/scrollbar_wrapper.dart';
@@ -23,6 +24,10 @@ class MaterialConversationList extends StatefulWidget {
 }
 
 class _MaterialConversationListState extends OptimizedState<MaterialConversationList> {
+  // Personal UI fork: presentation-only filters; never mutate the chat store.
+  int _filter = 0;
+  bool get isInbox => !showArchived && !showUnknown && !showDeleted;
+
   bool get showArchived => widget.parentController.showArchivedChats;
   bool get showUnknown => widget.parentController.showUnknownSenders;
 
@@ -72,20 +77,47 @@ class _MaterialConversationListState extends OptimizedState<MaterialConversation
             child: MaterialHeader(parentController: controller),
           ),
           backgroundColor: backgroundColor,
-          extendBodyBehindAppBar: true,
+          extendBodyBehindAppBar: false,
           floatingActionButtonLocation: FloatingActionButtonLocation.centerFloat,
           floatingActionButton: !showArchived && !showUnknown && !showDeleted
               ? ConversationListFAB(parentController: controller)
               : const SizedBox.shrink(),
+          bottomNavigationBar: isInbox && !kIsDesktop ? SafeArea(
+            top: false,
+            child: LayoutBuilder(builder: (context, constraints) {
+              if (constraints.maxWidth < 260) return const SizedBox.shrink();
+              final scheme = context.theme.colorScheme;
+              return Material(
+                color: scheme.surface,
+                child: Container(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                decoration: BoxDecoration(color: scheme.surface, border: Border(top: BorderSide(color: scheme.outline.withOpacity(0.14)))),
+                child: Row(children: [
+                  Expanded(child: _InboxAction(icon: Icons.forum_rounded, label: 'Messages', selected: true, onTap: () {
+                    if (controller.materialScrollController.hasClients) controller.materialScrollController.animateTo(0, duration: const Duration(milliseconds: 250), curve: Curves.easeOut);
+                  })),
+                  Expanded(child: _InboxAction(icon: Icons.video_call_outlined, label: 'Calls', onTap: () => goToFaceTime(context))),
+                  Expanded(child: _InboxAction(icon: Icons.settings_outlined, label: 'Settings', onTap: () => goToSettings(context))),
+                ]),
+              ));
+            }),
+          ) : null,
           body: Obx(() {
-            final _chats = showDeleted ? deletedChats : chats.chats.archivedHelper(showArchived).unknownSendersHelper(showUnknown);
+            final source = showDeleted ? deletedChats : chats.chats.archivedHelper(showArchived).unknownSendersHelper(showUnknown);
+            final _chats = isInbox && _filter != 0
+                ? source.where((chat) => _filter == 1 ? GlobalChatService.unreadState(chat.guid).value : chat.isPinned == true).toList()
+                : source.toList();
 
+            Widget list;
             if (!chats.loadedChatBatch.value || _chats.isEmpty) {
-              return Center(
+              list = Center(
                 child: Padding(
-                  padding: const EdgeInsets.only(top: 100),
+                  padding: const EdgeInsets.all(24),
                   child: Column(
+                    mainAxisSize: MainAxisSize.min,
                     children: [
+                      Icon(Icons.forum_outlined, size: 46, color: context.theme.colorScheme.outline),
+                      const SizedBox(height: 12),
                       Padding(
                         padding: const EdgeInsets.all(8.0),
                         child: Text(
@@ -97,7 +129,7 @@ class _MaterialConversationListState extends OptimizedState<MaterialConversation
                                       ? "You have no messages from unknown senders :)"
                                       : showDeleted 
                                                   ? "You have no deleted chats" 
-                                                  : "Future chats will show here",
+                                                  : _filter == 1 ? "You’re all caught up" : _filter == 2 ? "No pinned conversations" : "Your conversations will appear here",
                           style: context.theme.textTheme.labelLarge,
                           textAlign: TextAlign.center,
                         ),
@@ -107,9 +139,8 @@ class _MaterialConversationListState extends OptimizedState<MaterialConversation
                   ),
                 ),
               );
-            }
-
-            return NotificationListener(
+            } else {
+            list = NotificationListener(
               onNotification: (notif) {
                 if (notif is ScrollStartNotification) {
                   controller.materialScrollStartPosition = controller.materialScrollController.offset;
@@ -119,9 +150,10 @@ class _MaterialConversationListState extends OptimizedState<MaterialConversation
               child: ScrollbarWrapper(
                 showScrollbar: true,
                 controller: controller.materialScrollController,
-                child: Obx(() => ListView.builder(
+                child: ListView.builder(
                       controller: controller.materialScrollController,
                       physics: ThemeSwitcher.getScrollPhysics(),
+                      padding: const EdgeInsets.fromLTRB(8, 4, 8, 100),
                       findChildIndexCallback: (key) => findChildIndexByKey(_chats, key, (item) => item.guid),
                       itemBuilder: (context, index) {
                         final chat = _chats[index];
@@ -139,11 +171,74 @@ class _MaterialConversationListState extends OptimizedState<MaterialConversation
                         );
                       },
                       itemCount: _chats.length,
-                    )),
+                    ),
               ),
             );
+            }
+            return Column(children: [
+              if (isInbox) LayoutBuilder(builder: (context, constraints) {
+                if (constraints.maxWidth < 260) return const SizedBox.shrink();
+                return Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                    Material(
+                      color: context.theme.colorScheme.surfaceContainerHighest.withOpacity(0.65),
+                      borderRadius: BorderRadius.circular(18),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onTap: () => goToSearch(context),
+                        child: Padding(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14), child: Row(children: [
+                          Icon(Icons.search_rounded, size: 22, color: context.theme.colorScheme.onSurfaceVariant),
+                          const SizedBox(width: 12),
+                          Expanded(child: Text('Search messages', style: context.theme.textTheme.bodyLarge?.copyWith(color: context.theme.colorScheme.onSurfaceVariant))),
+                        ])),
+                      ),
+                    ),
+                    const SizedBox(height: 12),
+                    Wrap(spacing: 8, runSpacing: 4, children: List.generate(3, (i) => ChoiceChip(
+                      label: Text(const ['All', 'Unread', 'Pinned'][i]), selected: _filter == i,
+                      showCheckmark: false,
+                      onSelected: (_) {
+                        if (controller.selectedChats.isNotEmpty) controller.clearSelectedChats();
+                        setState(() => _filter = i);
+                      },
+                    ))),
+                  ]),
+                );
+              }),
+              Expanded(child: list),
+            ]);
           }),
         ),
+      ),
+    );
+  }
+}
+
+class _InboxAction extends StatelessWidget {
+  const _InboxAction({required this.icon, required this.label, required this.onTap, this.selected = false});
+  final IconData icon;
+  final String label;
+  final VoidCallback onTap;
+  final bool selected;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(16),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 5),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
+            decoration: BoxDecoration(color: selected ? scheme.primaryContainer : Colors.transparent, borderRadius: BorderRadius.circular(20)),
+            child: Icon(icon, color: selected ? scheme.onPrimaryContainer : scheme.onSurfaceVariant),
+          ),
+          const SizedBox(height: 3),
+          Text(label, style: Theme.of(context).textTheme.labelMedium?.copyWith(fontWeight: selected ? FontWeight.w700 : FontWeight.w500, color: selected ? scheme.primary : scheme.onSurfaceVariant)),
+        ]),
       ),
     );
   }
