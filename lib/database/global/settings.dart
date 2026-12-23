@@ -141,7 +141,7 @@ class Settings {
   final Rx<SecurityLevel> securityLevel = Rx<SecurityLevel>(SecurityLevel.locked);
   final RxBool incognitoKeyboard = RxBool(false);
 
-  final Rx<Skins> skin = Skins.iOS.obs;
+  final Rx<Skins> skin = Skins.Material.obs;
   final Rx<ThemeMode> theme = ThemeMode.system.obs;
   final Rx<SwipeDirection> fullscreenViewerSwipeDir = SwipeDirection.RIGHT.obs;
 
