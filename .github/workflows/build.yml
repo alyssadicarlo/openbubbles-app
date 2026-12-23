@@ -64,12 +64,27 @@ jobs:
               cp rustpush/certs/legacy-fairplay/fairplay.crt rustpush/certs/fairplay/$name.crt
           done
 
-      # First run is expected to fail until ffmpeg_kit_flutter_new is fixed.
-      - name: Run Build Script
+      # Alpha is a personal sideload build: use the runner's debug signing key
+      # instead of upstream production signing credentials.
+      - name: Configure personal signing
         run: |
-          flutter build apk --flavor alpha --debug --target-platform android-arm64
+          sed -i '/productFlavors\.alpha\.signingConfig signingConfigs\.release/d' android/app/build.gradle
+
+      - name: Build optimized ARM64 APK
+        env:
+          CARGO_PROFILE_RELEASE_DEBUG: '0'
+          CARGO_PROFILE_RELEASE_STRIP: 'debuginfo'
+        run: |
+          flutter build apk --flavor alpha --release --target-platform android-arm64
+
+      - name: Verify signed APK
+        run: |
+          APK=build/app/outputs/flutter-apk/app-alpha-release.apk
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner -type f | sort -V | tail -1)
+          "$APKSIGNER" verify --verbose "$APK"
+          ls -lh "$APK"
       
       - uses: actions/upload-artifact@v4
         with:
-          name: Alpha Debug APK
-          path: build/app/outputs/flutter-apk/app-alpha-debug.apk
+          name: Alpha Release APK
+          path: build/app/outputs/flutter-apk/app-alpha-release.apk
