@@ -116,9 +116,106 @@ class _FaceTimePanelState extends OptimizedState<FaceTimePanel> {
     );
   }
 
+  void _newCall(BuildContext context) {
+    Navigator.of(context).push(
+      ThemeSwitcher.buildPageRoute(builder: (context) => const FaceTimeCreator()),
+    );
+  }
+
+  Widget _materialCalls(BuildContext context) {
+    final scheme = context.theme.colorScheme;
+    final active = pushService.activeSessions.toList();
+    final recent = pushService.sessions.toList();
+    return Scaffold(
+      backgroundColor: scheme.background,
+      appBar: AppBar(
+        backgroundColor: scheme.background,
+        surfaceTintColor: Colors.transparent,
+        title: Text('Calls', style: context.theme.textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.w700)),
+      ),
+      body: SafeArea(
+        child: CustomScrollView(
+          slivers: [
+            SliverToBoxAdapter(
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 22),
+                child: Material(
+                  color: scheme.primaryContainer,
+                  borderRadius: BorderRadius.circular(24),
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(24),
+                    onTap: () => _newCall(context),
+                    child: Padding(
+                      padding: const EdgeInsets.all(20),
+                      child: Row(children: [
+                        CircleAvatar(
+                          radius: 25,
+                          backgroundColor: scheme.primary,
+                          foregroundColor: scheme.onPrimary,
+                          child: const Icon(Icons.video_call_rounded, size: 30),
+                        ),
+                        const SizedBox(width: 16),
+                        Expanded(child: Text('New FaceTime call', style: context.theme.textTheme.titleLarge?.copyWith(color: scheme.onPrimaryContainer, fontWeight: FontWeight.w700))),
+                        Icon(Icons.arrow_forward_rounded, color: scheme.onPrimaryContainer),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+            if (active.isNotEmpty) ...[
+              SliverToBoxAdapter(child: _callSectionTitle(context, 'Active calls')),
+              SliverList(delegate: SliverChildBuilderDelegate(
+                (context, index) => _callCard(context, buildSession(active[index], true)),
+                childCount: active.length,
+              )),
+            ],
+            if (recent.isNotEmpty) ...[
+              SliverToBoxAdapter(child: _callSectionTitle(context, 'Recent calls')),
+              SliverList(delegate: SliverChildBuilderDelegate(
+                (context, index) => _callCard(context, buildSession(recent[index], false)),
+                childCount: recent.length,
+              )),
+            ],
+            if (active.isEmpty && recent.isEmpty)
+              SliverFillRemaining(
+                hasScrollBody: false,
+                child: Center(child: Padding(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.video_camera_front_outlined, size: 56, color: scheme.onSurfaceVariant),
+                    const SizedBox(height: 16),
+                    Text('No recent calls', style: context.theme.textTheme.titleLarge),
+                    const SizedBox(height: 8),
+                    Text('Incoming and outgoing FaceTime calls will appear here.', textAlign: TextAlign.center, style: context.theme.textTheme.bodyMedium?.copyWith(color: scheme.onSurfaceVariant)),
+                  ]),
+                )),
+              ),
+            const SliverToBoxAdapter(child: SizedBox(height: 24)),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _callSectionTitle(BuildContext context, String title) => Padding(
+    padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+    child: Text(title, style: context.theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
+  );
+
+  Widget _callCard(BuildContext context, Widget child) => Padding(
+    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 3),
+    child: Material(
+      color: context.theme.colorScheme.surfaceContainerLow,
+      borderRadius: BorderRadius.circular(16),
+      clipBehavior: Clip.antiAlias,
+      child: child,
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
-    return Obx(() => SettingsScaffold(
+    return Obx(() => material ? _materialCalls(context) : SettingsScaffold(
         title: "Video Calls",
         initialHeader: pushService.activeSessions.isEmpty ? "Calls" : "Active",
         iosSubtitle: iosSubtitle,
